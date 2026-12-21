@@ -2,8 +2,8 @@ name: Update Football Data
 
 on:
   schedule:
-    - cron: '*/30 * * * *' # รันทุก 30 นาที (ประหยัดโควตา 100 ครั้ง/วัน)
-  workflow_dispatch:       # เผื่อกดปุ่มรันเองจากหน้าเว็บ GitHub
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run Hybrid Fetcher
+      - name: Run Multi-Sport Hybrid Fetcher
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
@@ -31,4 +31,4 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add data.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update football scores" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update multi-sport scores" && git push)
