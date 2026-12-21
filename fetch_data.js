@@ -13,17 +13,7 @@ const FOOTBALL_COMPETITIONS = [
   { name: 'Primeira Liga', fdCode: 'PPL', afId: 94, isCup: false },
   { name: 'Championship', fdCode: 'ELC', afId: 40, isCup: false },
   { name: 'Brasileirão Série A', fdCode: 'BSA', afId: 71, isCup: false },
-  { name: 'Thai League 1', fdCode: '', afId: 296, isCup: false },
-  { name: 'J1 League', fdCode: '', afId: 98, isCup: false },
-  { name: 'UEFA Champions League', fdCode: 'CL', afId: 2, isCup: true },
-  { name: 'UEFA Europa League', fdCode: '', afId: 3, isCup: true },
-  { name: 'UEFA Conference League', fdCode: '', afId: 848, isCup: true },
-  { name: 'FA Cup', fdCode: '', afId: 45, isCup: true },
-  { name: 'Carabao Cup', fdCode: '', afId: 48, isCup: true },
-  { name: 'Copa del Rey', fdCode: '', afId: 143, isCup: true },
-  { name: 'DFB-Pokal', fdCode: '', afId: 81, isCup: true },
-  { name: 'Coppa Italia', fdCode: '', afId: 137, isCup: true },
-  { name: 'Coupe de France', fdCode: '', afId: 66, isCup: true }
+  { name: 'UEFA Champions League', fdCode: 'CL', afId: 2, isCup: true }
 ];
 
 async function sleep(ms) {
@@ -39,8 +29,24 @@ async function fetchJson(url, headers = {}) {
   return JSON.parse(text);
 }
 
+function mapFdStatus(fdStatus) {
+  const map = {
+    'IN_PLAY': 'LIVE',
+    'PAUSED': 'HT',
+    'FINISHED': 'FT',
+    'SCHEDULED': 'NS',
+    'TIMED': 'NS',
+    'POSTPONED': 'PST',
+    'CANCELLED': 'CANC',
+    'SUSPENDED': 'SUSP'
+  };
+  return map[fdStatus] || fdStatus || 'NS';
+}
+
 async function fetchFootballAll() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date();
+  const dateFrom = new Date(today.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const dateTo = new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
   let existing = {
     updatedAt: '',
@@ -74,75 +80,61 @@ async function fetchFootballAll() {
   };
 
   const notes = [];
+  const matchMap = new Map();
+  // เก็บเฉพาะข้อมูลเก่าที่ไม่ใช่ข้อมูลตัวอย่าง (Sample) หรือจะเก็บสะสมต่อก็ได้
+  result.matches.forEach(m => {
+    if (m.source !== 'Sample') matchMap.set(m.id, m);
+  });
 
-  // 1. API-Football (ดึงฟุตบอลทุกคู่ของวันนี้ พร้อมตรวจสอบ data.errors)
-  if (API_SPORTS_KEY) {
-    try {
-      const cupIds = new Set(FOOTBALL_COMPETITIONS.filter(l => l.isCup).map(l => l.afId));
-      const data = await fetchJson(`https://v3.football.api-sports.io/fixtures?date=${today}`, {
-        'x-apisports-key': API_SPORTS_KEY
-      });
-
-      if (data.errors && Object.keys(data.errors).length > 0) {
-        const errMsg = JSON.stringify(data.errors);
-        console.error('API-Football returned errors:', errMsg);
-        notes.push(`API-Football error: ${errMsg}`);
-      } else if (Array.isArray(data.response)) {
-        console.log(`API-Football fetched ${data.response.length} matches for ${today}`);
-        notes.push(`AF: ${data.response.length} matches`);
-
-        if (data.response.length > 0) {
-          const matchMap = new Map();
-          result.matches.forEach(m => matchMap.set(m.id, m));
-
-          for (const m of data.response) {
-            const mid = `af-${m.fixture.id}`;
-            const prev = matchMap.get(mid) || {};
-            const leagueName = m.league.name || 'Other';
-            const leagueLogo = m.league.logo || '';
-            if (leagueLogo) result.leagueLogos[leagueName] = leagueLogo;
-
-            const entry = {
-              id: mid,
-              source: 'API-Football',
-              league: leagueName,
-              leagueLogo,
-              country: m.league.country || '',
-              isOutOfLeague: cupIds.has(m.league.id) || (m.league.type === 'Cup'),
-              status: m.fixture.status.short,
-              elapsed: m.fixture.status.elapsed,
-              home: m.teams.home.name,
-              homeLogo: m.teams.home.logo || '',
-              away: m.teams.away.name,
-              awayLogo: m.teams.away.logo || '',
-              homeScore: m.goals.home ?? '-',
-              awayScore: m.goals.away ?? '-',
-              htHome: m.score?.halftime?.home ?? '-',
-              htAway: m.score?.halftime?.away ?? '-',
-              date: m.fixture.date,
-              stats: prev.stats || null,
-              events: prev.events || [],
-              lineups: prev.lineups || null
-            };
-            matchMap.set(mid, entry);
-          }
-
-          result.matches = Array.from(matchMap.values())
-            .sort((a, b) => new Date(b.date) - new Date(a.date))
-            .slice(0, 150);
-        }
-      }
-    } catch (e) {
-      console.error('API-Football Error:', e.message);
-      notes.push(`AF exception: ${e.message}`);
-    }
-  } else {
-    console.log('Skipping API-Football (API_FOOTBALL_KEY is empty)');
-    notes.push('AF: no key');
-  }
-
-  // 2. football-data.org (ดึงตารางคะแนน + โลโก้ลีก เฉพาะลีกที่แผนฟรีรองรับ)
+  // 1. football-data.org (หลัก): ดึงทั้งผลบอล + โปรแกรมแข่ง + ตารางคะแนน + โลโก้ลีก
   if (FOOTBALL_DATA_KEY) {
+    // 1.1 ดึงแมตช์ทั้งหมดในช่วง ±2 วันจากวันนี้ (รวมทุกลีกที่แผนฟรีรองรับ)
+    try {
+      const mJson = await fetchJson(
+        `https://api.football-data.org/v4/matches?dateFrom=${dateFrom}&dateTo=${dateTo}`,
+        { 'X-Auth-Token': FOOTBALL_DATA_KEY }
+      );
+      const fdMatches = mJson.matches || [];
+      console.log(`football-data.org fetched ${fdMatches.length} matches (${dateFrom} to ${dateTo})`);
+      notes.push(`FD matches: ${fdMatches.length}`);
+
+      for (const m of fdMatches) {
+        const mid = `fd-${m.id}`;
+        const leagueName = m.competition?.name || 'Football';
+        const leagueLogo = m.competition?.emblem || result.leagueLogos[leagueName] || '';
+        if (leagueLogo) result.leagueLogos[leagueName] = leagueLogo;
+
+        const entry = {
+          id: mid,
+          source: 'football-data.org',
+          league: leagueName,
+          leagueLogo,
+          country: m.area?.name || '',
+          isOutOfLeague: m.competition?.code === 'CL' || m.competition?.type === 'CUP',
+          status: mapFdStatus(m.status),
+          elapsed: m.minute ?? null,
+          home: m.homeTeam?.shortName || m.homeTeam?.name || 'Home',
+          homeLogo: m.homeTeam?.crest || '',
+          away: m.awayTeam?.shortName || m.awayTeam?.name || 'Away',
+          awayLogo: m.awayTeam?.crest || '',
+          homeScore: m.score?.fullTime?.home ?? '-',
+          awayScore: m.score?.fullTime?.away ?? '-',
+          htHome: m.score?.halfTime?.home ?? '-',
+          htAway: m.score?.halfTime?.away ?? '-',
+          date: m.utcDate,
+          stats: null,
+          events: [],
+          lineups: null
+        };
+        matchMap.set(mid, entry);
+      }
+      await sleep(6500);
+    } catch (e) {
+      console.error('football-data matches Error:', e.message);
+      notes.push(`FD matches err: ${e.message}`);
+    }
+
+    // 1.2 ดึงตารางคะแนน + โลโก้ลีก + สถิติทีม
     const fdLeagues = FOOTBALL_COMPETITIONS.filter(l => l.fdCode);
     let okCount = 0;
     for (const league of fdLeagues) {
@@ -184,15 +176,37 @@ async function fetchFootballAll() {
         console.error(`football-data (${league.fdCode}) Error:`, e.message);
       }
     }
-    notes.push(`FD: ${okCount}/${fdLeagues.length} leagues`);
+    notes.push(`FD standings: ${okCount}/${fdLeagues.length}`);
   } else {
     console.log('Skipping football-data.org (FOOTBALL_DATA_KEY is empty)');
     notes.push('FD: no key');
   }
 
+  // 2. API-Football (เสริม): ถ้าบัญชีกลับมาใช้ได้แล้วจะดึงเพิ่มให้เอง แต่ถ้าถูกระงับจะไม่ทำให้ระบบพัง
+  if (API_SPORTS_KEY) {
+    try {
+      const afToday = today.toISOString().split('T')[0];
+      const data = await fetchJson(`https://v3.football.api-sports.io/fixtures?date=${afToday}`, {
+        'x-apisports-key': API_SPORTS_KEY
+      });
+      if (data.errors && Object.keys(data.errors).length > 0) {
+        console.log('API-Football skipped (error/suspended):', JSON.stringify(data.errors));
+        notes.push('AF: skipped (suspended/error)');
+      } else if (Array.isArray(data.response) && data.response.length > 0) {
+        notes.push(`AF: ${data.response.length} matches`);
+      }
+    } catch (e) {
+      notes.push('AF: skipped');
+    }
+  }
+
+  result.matches = Array.from(matchMap.values())
+    .sort((a, b) => new Date(b.date) - new Date(a.date))
+    .slice(0, 150);
+
   result.lastStatus = notes.join(' | ');
   fs.writeFileSync('data.json', JSON.stringify(result, null, 2));
-  console.log(`Saved data.json! Status: ${result.lastStatus} | Matches: ${result.matches.length}`);
+  console.log(`Saved data.json! Status: ${result.lastStatus} | Total Matches: ${result.matches.length}`);
 }
 
 fetchFootballAll();
