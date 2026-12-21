@@ -3,7 +3,6 @@ const fs = require('fs');
 const API_SPORTS_KEY = process.env.API_FOOTBALL_KEY || '';
 const FOOTBALL_DATA_KEY = process.env.FOOTBALL_DATA_KEY || '';
 
-// 20 รายการฟุตบอลหลักและบอลถ้วย/นอกลีก (เอาไว้ดึงตารางคะแนนจาก football-data.org และติดป้ายนอกลีก)
 const FOOTBALL_COMPETITIONS = [
   { name: 'Premier League', fdCode: 'PL', afId: 39, isCup: false },
   { name: 'La Liga', fdCode: 'PD', afId: 140, isCup: false },
@@ -40,31 +39,20 @@ async function fetchJson(url, headers = {}) {
 async function fetchFootballAll() {
   const today = new Date().toISOString().split('T')[0];
 
-  // โหลด data.json เดิมเพื่อ "สะสม" ประวัติแมตช์ไม่ให้หาย (ไม่เปลืองโควตา)
   let existing = {
     updatedAt: '',
+    leagueLogos: {},
     matches: [],
     standings: {},
-    leagueLogos: {},
     teams: {},
-    teamHistory: {}
+    teamHistory: {},
+    players: [] // เก็บสถิติ/คะแนนความเก่ง/อันดับโลก/บัลลงดอร์ของนักเตะ
   };
 
   if (fs.existsSync('data.json')) {
     try {
       const raw = JSON.parse(fs.readFileSync('data.json', 'utf8'));
-      if (raw.matches) {
-        existing = { ...existing, ...raw };
-      } else if (raw.football) {
-        existing = {
-          updatedAt: raw.updatedAt || '',
-          matches: raw.football.matches || [],
-          standings: raw.football.standings || {},
-          leagueLogos: raw.football.leagueLogos || {},
-          teams: raw.football.teams || {},
-          teamHistory: raw.football.teamHistory || {}
-        };
-      }
+      existing = { ...existing, ...raw };
     } catch (e) {
       console.log('Starting fresh data.json');
     }
@@ -72,14 +60,15 @@ async function fetchFootballAll() {
 
   const result = {
     updatedAt: new Date().toISOString(),
+    leagueLogos: existing.leagueLogos || {},
     matches: existing.matches || [],
     standings: existing.standings || {},
-    leagueLogos: existing.leagueLogos || {},
     teams: existing.teams || {},
-    teamHistory: existing.teamHistory || {}
+    teamHistory: existing.teamHistory || {},
+    players: existing.players || []
   };
 
-  // 1. API-Football: ดึง "ฟุตบอลทุกคู่" ของวันนี้ (ไม่กรองทิ้ง เพื่อเก็บครบทุกลีก/นอกลีก/บอลถ้วย)
+  // 1. API-Football: ดึงฟุตบอลทุกคู่ของวันนี้ (สะสมลง data.json)
   if (API_SPORTS_KEY) {
     try {
       const cupIds = new Set(FOOTBALL_COMPETITIONS.filter(l => l.isCup).map(l => l.afId));
@@ -121,34 +110,7 @@ async function fetchFootballAll() {
             lineups: prev.lineups || null
           };
           matchMap.set(mid, entry);
-
-          if (['FT', 'AET', 'PEN'].includes(entry.status)) {
-            [entry.home, entry.away].forEach(tn => {
-              if (!result.teamHistory[tn]) result.teamHistory[tn] = [];
-              const hist = result.teamHistory[tn];
-              if (!hist.find(h => h.id === entry.id)) {
-                hist.unshift({
-                  id: entry.id,
-                  date: entry.date,
-                  competition: entry.league,
-                  leagueLogo: entry.leagueLogo,
-                  isOutOfLeague: entry.isOutOfLeague,
-                  home: entry.home,
-                  away: entry.away,
-                  homeScore: entry.homeScore,
-                  awayScore: entry.awayScore,
-                  htHome: entry.htHome,
-                  htAway: entry.htAway,
-                  stats: entry.stats,
-                  events: entry.events,
-                  lineups: entry.lineups
-                });
-                if (hist.length > 30) hist.pop();
-              }
-            });
-          }
         }
-        // เก็บได้สูงสุด 150 คู่ล่าสุด (รวมทุกลีกทั่วโลก)
         result.matches = Array.from(matchMap.values())
           .sort((a, b) => new Date(b.date) - new Date(a.date))
           .slice(0, 150);
@@ -156,11 +118,9 @@ async function fetchFootballAll() {
     } catch (e) {
       console.error('API-Football Error:', e.message);
     }
-  } else {
-    console.log('Skipping API-Football (no API_FOOTBALL_KEY set)');
   }
 
-  // 2. football-data.org: ดึงตารางคะแนน + โลโก้ลีก + สถิติทีม
+  // 2. football-data.org: ดึงตารางคะแนน + โลโก้ลีก
   if (FOOTBALL_DATA_KEY) {
     const fdLeagues = FOOTBALL_COMPETITIONS.filter(l => l.fdCode);
     for (const league of fdLeagues) {
@@ -204,7 +164,7 @@ async function fetchFootballAll() {
   }
 
   fs.writeFileSync('data.json', JSON.stringify(result, null, 2));
-  console.log(`Saved data.json! Total football matches: ${result.matches.length}`);
+  console.log(`Saved data.json! Matches: ${result.matches.length}, Players: ${result.players.length}`);
 }
 
 fetchFootballAll();
