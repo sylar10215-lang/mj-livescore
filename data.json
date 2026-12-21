@@ -1,0 +1,123 @@
+{
+  "updatedAt": "2026-12-21T05:00:00.000Z",
+  "matches": [
+    {
+      "id": "demo-1",
+      "source": "Sample Data",
+      "league": "Premier League",
+      "status": "2H",
+      "elapsed": 74,
+      "home": "Arsenal",
+      "homeLogo": "",
+      "away": "Liverpool",
+      "awayLogo": "",
+      "homeScore": 2,
+      "awayScore": 1,
+      "date": "2026-12-21T04:00:00.000Z"
+    },
+    {
+      "id": "demo-2",
+      "source": "Sample Data",
+      "league": "La Liga",
+      "status": "1H",
+      "elapsed": 32,
+      "home": "Real Madrid",
+      "homeLogo": "",
+      "away": "Barcelona",
+      "awayLogo": "",
+      "homeScore": 1,
+      "awayScore": 1,
+      "date": "2026-12-21T04:30:00.000Z"
+    },
+    {
+      "id": "demo-3",
+      "source": "Sample Data",
+      "league": "Serie A",
+      "status": "FT",
+      "elapsed": 90,
+      "home": "Inter",
+      "homeLogo": "",
+      "away": "AC Milan",
+      "awayLogo": "",
+      "homeScore": 2,
+      "awayScore": 0,
+      "date": "2026-12-21T02:00:00.000Z"
+    }
+  ],
+  "standings": {
+    "Premier League": [
+      {
+        "pos": 1,
+        "team": "Liverpool",
+        "crest": "",
+        "played": 16,
+        "won": 12,
+        "draw": 3,
+        "lost": 1,
+        "pts": 39
+      },
+      {
+        "pos": 2,
+        "team": "Arsenal",
+        "crest": "",
+        "played": 16,
+        "won": 11,
+        "draw": 4,
+        "lost": 1,
+        "pts": 37
+      },
+      {
+        "pos": 3,
+        "team": "Chelsea",
+        "crest": "",
+        "played": 16,
+        "won": 10,
+        "draw": 4,
+        "lost": 2,
+        "pts": 34
+      },
+      {
+        "pos": 4,
+        "team": "Man City",
+        "crest": "",
+        "played": 16,
+        "won": 9,
+        "draw": 4,
+        "lost": 3,
+        "pts": 31
+      }
+    ],
+    "La Liga": [
+      {
+        "pos": 1,
+        "team": "Barcelona",
+        "crest": "",
+        "played": 17,
+        "won": 12,
+        "draw": 2,
+        "lost": 3,
+        "pts": 38
+      },
+      {
+        "pos": 2,
+        "team": "Real Madrid",
+        "crest": "",
+        "played": 16,
+        "won": 11,
+        "draw": 4,
+        "lost": 1,
+        "pts": 37
+      },
+      {
+        "pos": 3,
+        "team": "Atletico",
+        "crest": "",
+        "played": 16,
+        "won": 10,
+        "draw": 5,
+        "lost": 1,
+        "pts": 35
+      }
+    ]
+  }
+}

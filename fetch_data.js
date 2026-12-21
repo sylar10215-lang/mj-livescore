@@ -29,7 +29,7 @@ async function fetchHybridData() {
       });
       const liveJson = await liveRes.json();
       const targetIds = LEAGUES.map(l => l.afId);
-      
+
       if (liveJson.response) {
         const filteredLive = liveJson.response.filter(m => targetIds.includes(m.league.id));
         filteredLive.forEach(m => {
@@ -52,19 +52,20 @@ async function fetchHybridData() {
     } catch (e) {
       console.error('API-Football Error:', e.message);
     }
+  } else {
+    console.log('Skipping API-Football (no API_FOOTBALL_KEY set)');
   }
 
-  // 2. ดึงตารางแข่งและตารางคะแนนจาก football-data.org
+  // 2. ดึงตารางคะแนนจาก football-data.org (ถ้าใส่ Key ไว้)
   if (FOOTBALL_DATA_KEY) {
     for (const league of LEAGUES) {
       try {
-        // ดึงตารางคะแนน
         const stRes = await fetch(`https://api.football-data.org/v4/competitions/${league.fdCode}/standings`, {
           headers: { 'X-Auth-Token': FOOTBALL_DATA_KEY }
         });
         const stJson = await stRes.json();
         if (stJson.standings && stJson.standings[0]) {
-          result.standings[league.name] = stJson.standings[0].table.slice(0, 10).map(row => ({
+          result.standings[league.name] = stJson.standings[0].table.slice(0, 12).map(row => ({
             pos: row.position,
             team: row.team.shortName || row.team.name,
             crest: row.team.crest,
@@ -81,9 +82,18 @@ async function fetchHybridData() {
         console.error(`football-data (${league.fdCode}) Error:`, e.message);
       }
     }
+  } else {
+    console.log('Skipping football-data.org (no FOOTBALL_DATA_KEY set)');
   }
 
-  // บันทึกเป็น data.json
+  // 3. Fallback: ถ้าไม่มีข้อมูลเลย (เช่น ยังไม่ได้ใส่ Key) ให้เก็บไฟล์เดิมไว้หรือใส่ข้อมูลตัวอย่าง
+  if (result.matches.length === 0 && Object.keys(result.standings).length === 0) {
+    if (fs.existsSync('data.json')) {
+      console.log('No new API data fetched; keeping existing data.json');
+      return;
+    }
+  }
+
   fs.writeFileSync('data.json', JSON.stringify(result, null, 2));
   console.log('Saved data.json successfully!');
 }
