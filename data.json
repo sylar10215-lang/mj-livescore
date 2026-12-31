@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-31T19:46:54.902Z",
-  "lastStatus": "FD matches: 64 | FD standings: 10/10 | TSDB photos added: 8 | AF: skipped (suspended/error)",
+  "updatedAt": "2026-12-31T20:17:57.671Z",
+  "lastStatus": "FD matches: 64 | FD standings: 10/10 | TSDB photos added: 0 | AF: skipped (suspended/error)",
   "leagueLogos": {
     "Premier League": "https://crests.football-data.org/PL.png",
     "La Liga": "https://crests.football-data.org/laliga.png",
@@ -4469,7 +4469,7 @@
         "fullName": "Le Mans FC",
         "league": "Ligue 1",
         "leagueLogo": "https://crests.football-data.org/FL1.png",
-        "crest": "https://upload.wikimedia.org/wikipedia/en/5/57/Le_Mans_FC_logo.svg",
+        "crest": "https://crests.football-data.org/535.png",
         "played": 14,
         "won": 3,
         "draw": 6,
@@ -8298,7 +8298,7 @@
       "fullName": "Le Mans FC",
       "league": "Ligue 1",
       "leagueLogo": "https://crests.football-data.org/FL1.png",
-      "crest": "https://upload.wikimedia.org/wikipedia/en/5/57/Le_Mans_FC_logo.svg",
+      "crest": "https://crests.football-data.org/535.png",
       "played": 14,
       "won": 3,
       "draw": 6,
