@@ -2,7 +2,7 @@ const fs = require('fs');
 
 const API_SPORTS_KEY = (process.env.API_FOOTBALL_KEY || '').trim();
 const FOOTBALL_DATA_KEY = (process.env.FOOTBALL_DATA_KEY || '').trim();
-const THESPORTSDB_KEY = (process.env.THESPORTSDB_KEY || '123').trim(); // Free key '123' for TheSportsDB
+const THESPORTSDB_KEY = (process.env.THESPORTSDB_KEY || '123').trim();
 
 const FOOTBALL_COMPETITIONS = [
   { name: 'Premier League', fdCode: 'PL', afId: 39, isCup: false },
@@ -24,27 +24,19 @@ async function sleep(ms) {
 async function fetchJson(url, headers = {}) {
   const res = await fetch(url, { headers });
   const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
   return JSON.parse(text);
 }
 
 function mapFdStatus(fdStatus) {
   const map = {
-    'IN_PLAY': 'LIVE',
-    'PAUSED': 'HT',
-    'FINISHED': 'FT',
-    'SCHEDULED': 'NS',
-    'TIMED': 'NS',
-    'POSTPONED': 'PST',
-    'CANCELLED': 'CANC',
-    'SUSPENDED': 'SUSP'
+    'IN_PLAY': 'LIVE', 'PAUSED': 'HT', 'FINISHED': 'FT',
+    'SCHEDULED': 'NS', 'TIMED': 'NS', 'POSTPONED': 'PST',
+    'CANCELLED': 'CANC', 'SUSPENDED': 'SUSP'
   };
   return map[fdStatus] || fdStatus || 'NS';
 }
 
-// ดึงรูปนักเตะจาก TheSportsDB (ฟรี ไม่ต้องผูกบัตรเครดิต)
 async function fetchPlayerPhoto(playerName) {
   try {
     const q = encodeURIComponent(playerName);
@@ -53,35 +45,25 @@ async function fetchPlayerPhoto(playerName) {
       const p = data.player[0];
       return p.strCutout || p.strThumb || p.strRender || '';
     }
-  } catch (e) {
-    console.log(`TheSportsDB photo error (${playerName}):`, e.message);
-  }
+  } catch (e) {}
   return '';
 }
 
 async function fetchFootballAll() {
   const today = new Date();
-  const dateFrom = new Date(today.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const dateFrom = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const dateTo = new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
   let existing = {
-    updatedAt: '',
-    lastStatus: '',
-    leagueLogos: {},
-    matches: [],
-    standings: {},
-    teams: {},
-    teamHistory: {},
-    players: []
+    updatedAt: '', lastStatus: '', leagueLogos: {},
+    matches: [], standings: {}, teams: {}, teamHistory: {}, players: []
   };
 
   if (fs.existsSync('data.json')) {
     try {
       const raw = JSON.parse(fs.readFileSync('data.json', 'utf8'));
       existing = { ...existing, ...raw };
-    } catch (e) {
-      console.log('Could not parse existing data.json, starting fresh.');
-    }
+    } catch (e) {}
   }
 
   const result = {
@@ -97,23 +79,21 @@ async function fetchFootballAll() {
 
   const notes = [];
   const matchMap = new Map();
-  result.matches.forEach(m => {
-    if (m.source !== 'Sample') matchMap.set(m.id, m);
-  });
+  result.matches.forEach(m => { if (m.source !== 'Sample') matchMap.set(m.id, m); });
 
-  // 1. football-data.org (หลัก): ดึงผลบอล + โปรแกรมแข่ง + ตารางคะแนน + โลโก้ลีก
   if (FOOTBALL_DATA_KEY) {
+    // 1. ดึงแมตช์ย้อนหลัง 7 วันถึงล่วงหน้า 2 วัน เพื่อให้มีทั้งผลวันนี้ + ประวัติที่เพิ่งแข่งไป
     try {
       const mJson = await fetchJson(
         `https://api.football-data.org/v4/matches?dateFrom=${dateFrom}&dateTo=${dateTo}`,
         { 'X-Auth-Token': FOOTBALL_DATA_KEY }
       );
       const fdMatches = mJson.matches || [];
-      console.log(`football-data.org fetched ${fdMatches.length} matches (${dateFrom} to ${dateTo})`);
       notes.push(`FD matches: ${fdMatches.length}`);
 
       for (const m of fdMatches) {
         const mid = `fd-${m.id}`;
+        const prev = matchMap.get(mid) || {};
         const leagueName = m.competition?.name || 'Football';
         const leagueLogo = m.competition?.emblem || result.leagueLogos[leagueName] || '';
         if (leagueLogo) result.leagueLogos[leagueName] = leagueLogo;
@@ -136,18 +116,45 @@ async function fetchFootballAll() {
           htHome: m.score?.halfTime?.home ?? '-',
           htAway: m.score?.halfTime?.away ?? '-',
           date: m.utcDate,
-          stats: null,
-          events: [],
-          lineups: null
+          stats: prev.stats || null,
+          events: prev.events || [],
+          lineups: prev.lineups || null
         };
         matchMap.set(mid, entry);
+
+        // สะสมประวัติการแข่งขันเข้า teamHistory อัตโนมัติสำหรับคู่ที่จบแล้ว
+        if (entry.status === 'FT') {
+          [entry.home, entry.away].forEach(tn => {
+            if (!result.teamHistory[tn]) result.teamHistory[tn] = [];
+            const hist = result.teamHistory[tn];
+            if (!hist.find(h => h.id === entry.id)) {
+              hist.unshift({
+                id: entry.id,
+                date: entry.date,
+                competition: entry.league,
+                leagueLogo: entry.leagueLogo,
+                isOutOfLeague: entry.isOutOfLeague,
+                home: entry.home,
+                away: entry.away,
+                homeScore: entry.homeScore,
+                awayScore: entry.awayScore,
+                htHome: entry.htHome,
+                htAway: entry.htAway,
+                stats: entry.stats,
+                events: entry.events,
+                lineups: entry.lineups
+              });
+              if (hist.length > 25) hist.pop();
+            }
+          });
+        }
       }
       await sleep(6500);
     } catch (e) {
-      console.error('football-data matches Error:', e.message);
       notes.push(`FD matches err: ${e.message}`);
     }
 
+    // 2. ดึงตารางคะแนน + โลโก้ลีก + สถิติทีม
     const fdLeagues = FOOTBALL_COMPETITIONS.filter(l => l.fdCode);
     let okCount = 0;
     for (const league of fdLeagues) {
@@ -185,32 +192,27 @@ async function fetchFootballAll() {
           okCount++;
         }
         await sleep(6500);
-      } catch (e) {
-        console.error(`football-data (${league.fdCode}) Error:`, e.message);
-      }
+      } catch (e) {}
     }
     notes.push(`FD standings: ${okCount}/${fdLeagues.length}`);
   } else {
     notes.push('FD: no key');
   }
 
-  // 2. TheSportsDB (เสริม): เติมรูปนักเตะจริงให้กับรายชื่อที่ยังไม่มีรูป
+  // 3. เติมรูปนักเตะจาก TheSportsDB
   let photoAdded = 0;
   if (Array.isArray(result.players) && result.players.length > 0) {
     for (const p of result.players) {
       if (!p.photo && p.name) {
         const url = await fetchPlayerPhoto(p.name);
-        if (url) {
-          p.photo = url;
-          photoAdded++;
-        }
-        await sleep(2200); // กันติด Rate Limit 30 ครั้ง/นาที ของ TheSportsDB
+        if (url) { p.photo = url; photoAdded++; }
+        await sleep(2200);
       }
     }
   }
   notes.push(`TSDB photos added: ${photoAdded}`);
 
-  // 3. API-Football (เสริม): ถ้าบัญชีกลับมาใช้ได้จะดึงเพิ่มให้เอง
+  // 4. หาก API-Football กลับมาใช้งานได้ จะดึงสถิติบุก/เตะมุม/ใบเหลือง/แดง อัตโนมัติ
   if (API_SPORTS_KEY) {
     try {
       const afToday = today.toISOString().split('T')[0];
@@ -219,7 +221,7 @@ async function fetchFootballAll() {
       });
       if (data.errors && Object.keys(data.errors).length > 0) {
         notes.push('AF: skipped (suspended/error)');
-      } else if (Array.isArray(data.response) && data.response.length > 0) {
+      } else if (Array.isArray(data.response)) {
         notes.push(`AF: ${data.response.length} matches`);
       }
     } catch (e) {
