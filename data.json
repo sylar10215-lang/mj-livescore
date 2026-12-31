@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-31T12:33:34.787Z",
-  "lastStatus": "FD matches: 38 | FD standings: 10/10 | AF: skipped (suspended/error)",
+  "updatedAt": "2026-12-31T19:35:19.767Z",
+  "lastStatus": "FD matches: 38 | FD standings: 10/10 | TSDB photos added: 11 | AF: skipped (suspended/error)",
   "leagueLogos": {
     "Premier League": "https://crests.football-data.org/PL.png",
     "La Liga": "https://crests.football-data.org/laliga.png",
@@ -10050,7 +10050,8 @@
       "teamRank": 1,
       "goals": 16,
       "assists": 5,
-      "avgMatchRating": 8.4
+      "avgMatchRating": 8.4,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/cxrmkm1788114306.png"
     },
     {
       "name": "Vinícius Jr.",
@@ -10062,7 +10063,8 @@
       "teamRank": 2,
       "goals": 12,
       "assists": 9,
-      "avgMatchRating": 8.2
+      "avgMatchRating": 8.2,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/z5o9zt1788114155.png"
     },
     {
       "name": "E. Haaland",
@@ -10074,7 +10076,8 @@
       "teamRank": 1,
       "goals": 18,
       "assists": 2,
-      "avgMatchRating": 8.1
+      "avgMatchRating": 8.1,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/e8cart1789115621.png"
     },
     {
       "name": "J. Bellingham",
@@ -10086,7 +10089,8 @@
       "teamRank": 3,
       "goals": 9,
       "assists": 7,
-      "avgMatchRating": 8
+      "avgMatchRating": 8,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/7idg7x1788113677.png"
     },
     {
       "name": "M. Salah",
@@ -10098,7 +10102,8 @@
       "teamRank": 1,
       "goals": 15,
       "assists": 10,
-      "avgMatchRating": 8.3
+      "avgMatchRating": 8.3,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/3blc581757088735.png"
     },
     {
       "name": "B. Saka",
@@ -10110,7 +10115,8 @@
       "teamRank": 1,
       "goals": 9,
       "assists": 11,
-      "avgMatchRating": 8
+      "avgMatchRating": 8,
+      "photo": "https://r2.thesportsdb.com/images/media/player/thumb/6nn5tm1601230242.jpg"
     },
     {
       "name": "L. Yamal",
@@ -10122,7 +10128,8 @@
       "teamRank": 1,
       "goals": 8,
       "assists": 10,
-      "avgMatchRating": 8.1
+      "avgMatchRating": 8.1,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/m9n4ja1761512633.png"
     },
     {
       "name": "V. van Dijk",
@@ -10134,7 +10141,8 @@
       "teamRank": 2,
       "goals": 2,
       "assists": 1,
-      "avgMatchRating": 7.8
+      "avgMatchRating": 7.8,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/0yunf31788550981.png"
     },
     {
       "name": "M. Ødegaard",
@@ -10146,7 +10154,8 @@
       "teamRank": 2,
       "goals": 6,
       "assists": 8,
-      "avgMatchRating": 7.9
+      "avgMatchRating": 7.9,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/0dp1xj1788606745.png"
     },
     {
       "name": "C. Palmer",
@@ -10158,7 +10167,8 @@
       "teamRank": 1,
       "goals": 11,
       "assists": 6,
-      "avgMatchRating": 7.9
+      "avgMatchRating": 7.9,
+      "photo": "https://r2.thesportsdb.com/images/media/player/cutout/9jjnj71761336679.png"
     },
     {
       "name": "D. Rice",
@@ -10170,7 +10180,8 @@
       "teamRank": 3,
       "goals": 3,
       "assists": 4,
-      "avgMatchRating": 7.6
+      "avgMatchRating": 7.6,
+      "photo": "https://r2.thesportsdb.com/images/media/player/thumb/zqfae31486824783.jpg"
     },
     {
       "name": "A. Mac Allister",
