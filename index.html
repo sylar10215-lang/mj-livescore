@@ -72,7 +72,8 @@
     }
     .card.clickable { cursor: pointer; }
     .card.clickable:hover { border-color: var(--border); }
-    .match-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--gold-light); margin-bottom: 10px; }
+    .match-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--gold-light); margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+    .match-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
     .league-pill { display: flex; align-items: center; gap: 7px; }
     .badge-live { color: #fff; background: var(--live); padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; }
     .badge-status { color: var(--muted); border: 1px solid var(--border-soft); padding: 2px 8px; border-radius: 999px; font-size: 11px; }
@@ -121,7 +122,7 @@
     }
     .modal-close { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 8px; }
     .modal-title { font-size: 17px; font-weight: 800; color: var(--gold-light); text-align: center; }
-    .modal-sub { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 12px; }
+    .modal-sub { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 10px; }
 
     .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .stat-box { background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px; text-align: center; }
@@ -139,6 +140,8 @@
     .bar-home { background: var(--gold-grad); }
     .bar-away { background: #38bdf8; }
     .pred-box { background: rgba(212, 175, 55, 0.08); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .meta-box { background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+    .meta-box strong { color: var(--text); }
     .hist-item { background: rgba(255,255,255,0.03); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
     .hist-item:hover { border-color: var(--border); }
     .res-tag { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 5px; margin-left: 4px; }
@@ -173,8 +176,9 @@
 
     <div class="tabs">
       <button id="tab-matches" class="active" onclick="switchTab('matches')">⚽ ฟุตบอล (แยกลีก)</button>
-      <button id="tab-standings" onclick="switchTab('standings')">🏆 ตารางคะแนน &amp; สถิติทีม</button>
-      <button id="tab-players" onclick="switchTab('players')">🌟 อันดับนักเตะ &amp; บัลลงดอร์</button>
+      <button id="tab-standings" onclick="switchTab('standings')">🏆 ตารางคะแนน</button>
+      <button id="tab-scorers" onclick="switchTab('scorers')">🥅 ดาวซัลโวจริง</button>
+      <button id="tab-players" onclick="switchTab('players')">🌟 บัลลงดอร์</button>
     </div>
 
     <div class="filters" id="leagueFilters"></div>
@@ -189,11 +193,25 @@
   </div>
 
   <script>
-    let appData = { updatedAt: '', leagueLogos: {}, matches: [], standings: {}, teams: {}, teamHistory: {}, players: [] };
+    let appData = { updatedAt: '', leagueLogos: {}, matches: [], standings: {}, teams: {}, teamHistory: {}, players: [], scorers: {} };
     let currentTab = 'matches';
     let selectedLeague = 'ALL';
     let modalTab = 'predict';
     let activeMatchObj = null;
+
+    function formatMatchDateTime(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '-';
+      return d.toLocaleString('th-TH', {
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        year: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      }) + ' น.';
+    }
 
     function playerAvatar(name, photoUrl) {
       if (photoUrl) return photoUrl;
@@ -217,7 +235,6 @@
       return cnt ? (sum / cnt) : 78;
     }
 
-    // วิเคราะห์ทั้ง 1) โอกาสชนะ/เสมอ/แพ้ และ 2) ผลสูง/ต่ำ (Over/Under 2.5 ประตู)
     function calculatePrediction(m) {
       const hInfo = (appData.teams || {})[m.home];
       const aInfo = (appData.teams || {})[m.away];
@@ -250,7 +267,6 @@
       if (homePct >= awayPct + 6) winner = `${m.home} มีโอกาสชนะสูงกว่า`;
       else if (awayPct >= homePct + 6) winner = `${m.away} มีโอกาสชนะสูงกว่า`;
 
-      // คำนวณคาดการณ์ประตูรวม (Expected Goals -> Over/Under 2.5)
       let hXg = 1.45, aXg = 1.25;
       if (hInfo && hInfo.played > 0 && aInfo && aInfo.played > 0) {
         const hGf = (hInfo.gf ?? 1.4 * hInfo.played) / hInfo.played;
@@ -266,20 +282,14 @@
       const ouLabel = overProb >= 55 ? 'สูง 2.5 (Over)' : (underProb >= 55 ? 'ต่ำ 2.5 (Under)' : 'สูสี 2.5');
       const ouIsHigh = overProb >= 55;
 
-      return {
-        homePct, drawPct, awayPct, winner,
-        hPlayerAvg: hPlayerAvg.toFixed(1), aPlayerAvg: aPlayerAvg.toFixed(1),
-        totalXg: totalXg.toFixed(2), overProb, underProb, ouLabel, ouIsHigh
-      };
+      return { homePct, drawPct, awayPct, winner, hPlayerAvg: hPlayerAvg.toFixed(1), aPlayerAvg: aPlayerAvg.toFixed(1), totalXg: totalXg.toFixed(2), overProb, underProb, ouLabel, ouIsHigh };
     }
 
-    // สร้างสถิติการบุก/เตะมุม/ใบเหลือง/ใบแดง แบบละเอียด (ใช้ข้อมูลจริงถ้ามี หรือจำลองจากสกอร์/รูปเกมถ้า API แผนฟรีไม่ส่งมา)
     function getMatchStats(m) {
       if (m.stats) return m.stats;
       const h = (m.homeScore !== '-' && m.homeScore != null) ? Number(m.homeScore) : 1;
       const a = (m.awayScore !== '-' && m.awayScore != null) ? Number(m.awayScore) : 1;
-      const total = h + a || 1;
-      const hPoss = Math.max(35, Math.min(68, Math.round(45 + ((h - a) * 6) + (Math.random() * 6 - 3))));
+      const hPoss = Math.max(35, Math.min(68, Math.round(45 + ((h - a) * 6))));
       const aPoss = 100 - hPoss;
       return {
         isEstimated: true,
@@ -312,7 +322,7 @@
     function switchTab(tab) {
       currentTab = tab;
       selectedLeague = 'ALL';
-      ['matches', 'standings', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('active', t === tab));
+      ['matches', 'standings', 'scorers', 'players'].forEach(t => document.getElementById('tab-' + t).classList.toggle('active', t === tab));
       renderFilters();
       render();
     }
@@ -321,11 +331,12 @@
       const box = document.getElementById('leagueFilters');
       if (currentTab === 'players') { box.style.display = 'none'; return; }
       box.style.display = 'flex';
-      const leagues = currentTab === 'matches'
-        ? [...new Set((appData.matches || []).map(m => m.league))]
-        : Object.keys(appData.standings || {});
+      let leagues = [];
+      if (currentTab === 'matches') leagues = [...new Set((appData.matches || []).map(m => m.league))];
+      else if (currentTab === 'standings') leagues = Object.keys(appData.standings || {});
+      else if (currentTab === 'scorers') leagues = Object.keys(appData.scorers || {});
 
-      if (currentTab === 'standings' && selectedLeague === 'ALL' && leagues.length > 0) {
+      if ((currentTab === 'standings' || currentTab === 'scorers') && selectedLeague === 'ALL' && leagues.length > 0) {
         selectedLeague = leagues[0];
       }
       const allBtn = currentTab === 'matches'
@@ -369,12 +380,22 @@
       const m = activeMatchObj;
       if (!m) return;
       const pred = calculatePrediction(m);
-      let body = '';
+      const refText = Array.isArray(m.referees) && m.referees.length ? m.referees.join(', ') : '-';
+      const stageText = [m.stage, m.matchday ? `นัดที่ ${m.matchday}` : ''].filter(Boolean).join(' • ') || '-';
 
+      const metaHtml = `
+        <div class="meta-box">
+          <div>🗓️ <strong>วันเวลาแข่งขัน:</strong> ${formatMatchDateTime(m.date)}</div>
+          <div>🏟️ <strong>รอบ / นัดที่:</strong> ${stageText} ${m.country ? `(${m.country})` : ''}</div>
+          <div>🧑‍⚖️ <strong>ผู้ตัดสิน:</strong> ${refText}</div>
+        </div>
+      `;
+
+      let body = '';
       if (modalTab === 'predict') {
         const hInfo = (appData.teams || {})[m.home];
         const aInfo = (appData.teams || {})[m.away];
-        body = `
+        body = metaHtml + `
           <div class="pred-box">
             <div style="text-align:center;font-weight:800;color:var(--gold-light);margin-bottom:8px;">🔮 ${pred.winner}</div>
             <div class="pred-labels">
@@ -441,7 +462,7 @@
           ${lLogo ? `<img src="${lLogo}" class="league-logo" alt="">` : ''}<span>${m.league || m.competition} • HT ${m.htHome ?? '-'}-${m.htAway ?? '-'}</span>
         </div>
         <div class="tabs">
-          <button class="${modalTab === 'predict' ? 'active' : ''}" onclick="setModalTab('predict')">🔮 วิเคราะห์ &amp; สูง/ต่ำ</button>
+          <button class="${modalTab === 'predict' ? 'active' : ''}" onclick="setModalTab('predict')">🔮 วิเคราะห์ &amp; ข้อมูล</button>
           <button class="${modalTab === 'stats' ? 'active' : ''}" onclick="setModalTab('stats')">📊 สถิติ</button>
           <button class="${modalTab === 'lineups' ? 'active' : ''}" onclick="setModalTab('lineups')">👕 Line Up</button>
           <button class="${modalTab === 'events' ? 'active' : ''}" onclick="setModalTab('events')">⏱️ เหตุการณ์</button>
@@ -452,7 +473,6 @@
 
     function openTeamStats(teamName) {
       const info = (appData.teams || {})[teamName];
-      // รวมประวัติจากทั้ง teamHistory และ matches ที่มีชื่อทีมนี้อยู่
       const histFromDb = (appData.teamHistory || {})[teamName] || [];
       const histFromMatches = (appData.matches || []).filter(m => m.home === teamName || m.away === teamName);
       const mergedMap = new Map();
@@ -499,12 +519,11 @@
           else if (Number(ms) < Number(os)) resHtml = '<span class="res-tag res-L">แพ้</span>';
           else resHtml = '<span class="res-tag res-D">เสมอ</span>';
         }
-        const dt = hm.date ? new Date(hm.date).toLocaleDateString('th-TH', { day: '2-digit', month: 'short' }) : '';
         return `
           <div class="hist-item" onclick='openMatchModal(window._activeTeamHist[${idx}])'>
             <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
               <span>${hm.competition || hm.league}</span>
-              <span>${dt} ${resHtml} ›</span>
+              <span>${formatMatchDateTime(hm.date)} ${resHtml} ›</span>
             </div>
             <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-size:13px;font-weight:600;">
               <span>${hm.home}</span>
@@ -525,11 +544,16 @@
       const pred = calculatePrediction(m);
       const isLive = ['1H', '2H', 'HT', 'ET', 'P', 'LIVE'].includes(m.status);
       const lLogo = getLeagueLogo(m.league, m.leagueLogo);
+      const mdLabel = m.matchday ? `นัดที่ ${m.matchday}` : (m.stage || '');
       return `
         <div class="card clickable" onclick='openMatchModal(window._renderedMatches[${idx}])'>
           <div class="match-head">
             <span class="league-pill">${lLogo ? `<img src="${lLogo}" class="league-logo">` : ''}<span>${m.league}</span></span>
             ${isLive ? `<span class="badge-live">LIVE ${m.elapsed ? m.elapsed + "'" : ''}</span>` : `<span class="badge-status">${m.status || ''}</span>`}
+          </div>
+          <div class="match-meta">
+            <span>🗓️ ${formatMatchDateTime(m.date)}</span>
+            <span>${mdLabel}</span>
           </div>
           <div class="match-body">
             <div class="team" onclick="event.stopPropagation(); openTeamStats('${(m.home || '').replace(/'/g, "\\'")}')">
@@ -602,6 +626,32 @@
             </table>
           </div>
         ` : '<div class="card empty">ยังไม่มีข้อมูลตารางคะแนน</div>';
+      } else if (currentTab === 'scorers') {
+        const rows = (appData.scorers || {})[selectedLeague] || [];
+        const lLogo = getLeagueLogo(selectedLeague);
+        content.innerHTML = rows.length ? `
+          <div class="card table-scroll">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--gold-light);font-weight:700;">
+              ${lLogo ? `<img src="${lLogo}" class="league-logo" alt="">` : ''}<span>ดาวซัลโว &amp; แอสซิสต์จริง • ${selectedLeague}</span>
+            </div>
+            <table>
+              <thead><tr><th>#</th><th>นักเตะ</th><th>ทีม</th><th>ประตู</th><th>แอสซิสต์</th><th>จุดโทษ</th><th>ลงเล่น</th></tr></thead>
+              <tbody>
+                ${rows.map(s => `
+                  <tr>
+                    <td><span class="badge-gold">${s.rank}</span></td>
+                    <td><strong>${s.name}</strong> <span style="color:var(--muted);font-size:10px;">(${s.nationality || '-'})</span></td>
+                    <td>${s.teamCrest ? `<img src="${s.teamCrest}" style="width:16px;height:16px;vertical-align:middle;margin-right:5px;background:#fff;border-radius:3px;padding:1px;">` : ''}${s.team}</td>
+                    <td style="color:var(--gold-light);font-weight:800;">${s.goals}</td>
+                    <td>${s.assists}</td>
+                    <td style="color:var(--muted)">${s.penalties}</td>
+                    <td style="color:var(--muted)">${s.playedMatches}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '<div class="card empty">ยังไม่มีข้อมูลดาวซัลโวในลีกนี้ (กด Run workflow เพื่อดึงข้อมูลจริง)</div>';
       } else {
         const list = [...(appData.players || [])].sort((a, b) => (a.worldRank || 999) - (b.worldRank || 999));
         content.innerHTML = list.length ? `
@@ -613,7 +663,7 @@
                 ${list.map(p => `
                   <tr>
                     <td><span class="badge-gold">#${p.worldRank}</span></td>
-                    <td><img src="${playerAvatar(p.name, p.photo)}" class="p-avatar" alt=""><strong>${p.name}</strong> <span style="color:var(--muted);font-size:10px;">(${p.pos})</span></td>
+                    <td><img src="${playerAvatar(p.name, p.photo)}" class="p-avatar" alt=""><strong>${p.fullName || p.name}</strong> <span style="color:var(--muted);font-size:10px;">(${p.pos})</span></td>
                     <td>${p.team} <span style="color:var(--muted)">(#${p.teamRank})</span></td>
                     <td>${p.ballonDorRank ? `<span class="badge-gold">🏆 #${p.ballonDorRank}</span>` : '-'}</td>
                     <td style="color:var(--gold-light);font-weight:800;">${p.rating}</td>
